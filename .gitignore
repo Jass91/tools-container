@@ -1,0 +1,28 @@
+# Secrets / credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+**/credentials.json
+service-account*.json
+*secret*
+!.gitignore
+
+# Local cloud CLI state (never commit)
+.aws/
+.oci/
+.azure/
+.gcloud/
+.config/gcloud/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/

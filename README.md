@@ -1,6 +1,6 @@
 # tools-container
 
-Imagem Docker com Vercel CLI, OCI CLI, Terraform, dbmate, cliente PostgreSQL e gcloud. Os projetos não copiam o Dockerfile: cada um guarda um shim que sobe a árvore até esta pasta (ou usa `TOOLS_CONTAINER_DIR`) e repassa o comando.
+Imagem Docker com Vercel CLI, OCI CLI, Terraform, dbmate, cliente PostgreSQL, gcloud, **AWS CLI v2**, **AWS SAM CLI**, **Azure CLI (`az`)**, **LocalStack CLI (`lstk`)**, e Docker CLI (para `sam local` / LocalStack). Os projetos não copiam o Dockerfile: cada um guarda um shim que sobe a árvore até esta pasta (ou usa `TOOLS_CONTAINER_DIR`) e repassa o comando.
 
 Tag padrão: `cloud-utils:latest` (`CLOUD_UTILS_IMAGE` troca o nome).
 
@@ -27,6 +27,10 @@ pnpm cloud-tools -- gcloud version
 pnpm cloud-tools -- vercel whoami
 pnpm cloud-tools -- terraform version
 pnpm cloud-tools -- dbmate --version
+pnpm cloud-tools -- aws --version
+pnpm cloud-tools -- sam --version
+pnpm cloud-tools -- az version
+pnpm cloud-tools -- lstk --version
 ```
 
 Direto daqui:
@@ -34,14 +38,31 @@ Direto daqui:
 ```bash
 bash ./bin/build.sh
 bash ./bin/cloud-tools.sh terraform version
+bash ./bin/cloud-tools.sh aws sts get-caller-identity
+bash ./bin/cloud-tools.sh sam --version
+bash ./bin/cloud-tools.sh az account show
+bash ./bin/cloud-tools.sh az devops configure --defaults organization=https://dev.azure.com/ORG project=PROJECT
+bash ./bin/cloud-tools.sh az repos pr show --id 8
+bash ./bin/cloud-tools.sh lstk --version
+# Com LocalStack do Compose no host (:4566), AWS CLI aponta o endpoint:
+bash ./bin/cloud-tools.sh aws --endpoint-url=http://host.docker.internal:4566 s3 ls
+```
+
+Login Azure (device code; credencial fica em `~/.azure` no host):
+
+```bash
+bash ./bin/cloud-tools.sh az login --use-device-code
 ```
 
 ## O que o wrapper monta
 
 - `$PWD` → `/work` (override: `CLOUD_TOOLS_WORKDIR`)
 - `~/.oci` → `/root/.oci` quando o diretório existe
+- `~/.aws` → `/root/.aws` quando o diretório existe
+- `~/.azure` → `/root/.azure` (cria se não existir; `az login` persiste no host)
 - `%APPDATA%\gcloud` (Windows) ou `~/.config/gcloud` → `/root/.config/gcloud`
 - diretórios do Vercel CLI, se existirem
-- `VERCEL_TOKEN` ou `VERCEL_BIT_US_TOKEN`, `TF_VAR_*`, `DATABASE_URL` e `DBMATE_*`
+- `/var/run/docker.sock` → para `sam local` / builds que precisam de Docker
+- `VERCEL_TOKEN` ou `VERCEL_BIT_US_TOKEN`, `TF_VAR_*`, `AWS_*`, `AZURE_*`, `DATABASE_URL` e `DBMATE_*`
 
-Credencial gravada pelo `gcloud auth` dentro do container fica no diretório do host. Um `firebase-admin` rodando fora do container lê o mesmo ADC.
+Credencial gravada pelo `gcloud auth` / `az login` dentro do container fica no diretório do host. Um `firebase-admin` rodando fora do container lê o mesmo ADC.

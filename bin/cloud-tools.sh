@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Wrapper: roda CLIs do toolbox Docker (vercel, oci, terraform, dbmate, gcloud) sem instalar na máquina.
+# Wrapper: roda CLIs do toolbox Docker (vercel, oci, terraform, dbmate, gcloud,
+# aws, sam, az, lstk) sem instalar na máquina.
 #
 # Build:
 #   bash ./bin/build.sh
@@ -11,6 +12,9 @@
 #   bash ./bin/cloud-tools.sh terraform -chdir=deploy/oracle plan
 #   bash ./bin/cloud-tools.sh dbmate status
 #   bash ./bin/cloud-tools.sh gcloud auth application-default login --no-launch-browser
+#   bash ./bin/cloud-tools.sh aws sts get-caller-identity
+#   bash ./bin/cloud-tools.sh sam --version
+#   bash ./bin/cloud-tools.sh az account show
 #   pnpm cloud-tools -- vercel whoami
 #
 # Auth:
@@ -18,12 +22,17 @@
 #     mount de ~/.local/share/com.vercel.cli (e ~/.config/com.vercel.cli se existir)
 #   OCI / Terraform OCI: mount de ~/.oci → /root/.oci (config + chave PEM)
 #   gcloud ADC: mount de %APPDATA%/gcloud (Windows) ou ~/.config/gcloud → /root/.config/gcloud
+#   AWS: mount de ~/.aws → /root/.aws e/ou AWS_* no ambiente
+#   Azure: mount de ~/.azure → /root/.azure e/ou AZURE_* no ambiente
 #
 # Variáveis:
 #   CLOUD_UTILS_IMAGE   (default: cloud-utils:latest)
 #   CLOUD_TOOLS_WORKDIR (default: $PWD — diretório montado em /work)
 #   CLOUD_TOOLS_OCI_DIR (default: $HOME/.oci)
+#   CLOUD_TOOLS_AWS_DIR (default: $HOME/.aws)
+#   CLOUD_TOOLS_AZURE_DIR (default: $HOME/.azure)
 #   CLOUD_TOOLS_GCLOUD_DIR (default: $APPDATA/gcloud no Windows, senão ~/.config/gcloud)
+#   CLOUD_TOOLS_DOCKER_SOCK (default: /var/run/docker.sock — para sam local)
 #   USE_CLOUD_TOOLS=1   (força este wrapper em scripts que preferem CLI local)
 
 set -euo pipefail
@@ -31,6 +40,9 @@ set -euo pipefail
 IMAGE="${CLOUD_UTILS_IMAGE:-cloud-utils:latest}"
 WORKDIR="${CLOUD_TOOLS_WORKDIR:-$PWD}"
 OCI_DIR="${CLOUD_TOOLS_OCI_DIR:-${HOME}/.oci}"
+AWS_DIR="${CLOUD_TOOLS_AWS_DIR:-${HOME}/.aws}"
+AZURE_DIR="${CLOUD_TOOLS_AZURE_DIR:-${HOME}/.azure}"
+DOCKER_SOCK="${CLOUD_TOOLS_DOCKER_SOCK:-/var/run/docker.sock}"
 if [[ -n "${CLOUD_TOOLS_GCLOUD_DIR:-}" ]]; then
   GCLOUD_DIR="$CLOUD_TOOLS_GCLOUD_DIR"
 elif [[ -n "${APPDATA:-}" ]]; then
@@ -40,7 +52,7 @@ else
 fi
 
 if [[ $# -eq 0 ]]; then
-  echo "Uso: $0 <vercel|oci|terraform|gcloud|bash|…> [args…]" >&2
+  echo "Uso: $0 <vercel|oci|terraform|gcloud|aws|sam|az|bash|…> [args…]" >&2
   echo "Build: bash bin/build.sh   (ou pnpm cloud-tools:build no projeto)" >&2
   exit 1
 fi
@@ -115,5 +127,31 @@ fi
 # gcloud ADC (firebase-admin / Google client libs no host leem este dir)
 mkdir -p "$GCLOUD_DIR"
 docker_args+=(-v "${GCLOUD_DIR}:/root/.config/gcloud")
+
+# AWS credentials / config do host
+if [[ -d "$AWS_DIR" ]]; then
+  docker_args+=(-v "${AWS_DIR}:/root/.aws")
+fi
+
+# Propaga AWS_* do host (profile, region, keys temporárias, etc.)
+while IFS='=' read -r _aws_name _; do
+  [[ "$_aws_name" == AWS_* ]] || continue
+  docker_args+=(-e "$_aws_name")
+done < <(env)
+
+# Azure CLI (az login / service principal); credencial no host persiste via mount
+mkdir -p "$AZURE_DIR"
+docker_args+=(-v "${AZURE_DIR}:/root/.azure")
+
+# Propaga AZURE_* do host (subscription, tenant, client id/secret, etc.)
+while IFS='=' read -r _az_name _; do
+  [[ "$_az_name" == AZURE_* ]] || continue
+  docker_args+=(-e "$_az_name")
+done < <(env)
+
+# Docker socket do host → sam local / build com container
+if [[ -S "$DOCKER_SOCK" ]]; then
+  docker_args+=(-v "${DOCKER_SOCK}:/var/run/docker.sock")
+fi
 
 exec docker run "${docker_args[@]}" "$IMAGE" "$@"
