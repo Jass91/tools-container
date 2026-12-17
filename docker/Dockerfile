@@ -1,6 +1,7 @@
 # Toolbox local: Vercel CLI + Oracle OCI CLI + Terraform + gcloud + dbmate
 # + AWS CLI v2 + AWS SAM CLI + Azure CLI + LocalStack CLI (lstk)
-# + Docker CLI (sam local / LocalStack via socket do host).
+# + Docker CLI (sam local / LocalStack via socket do host)
+# + Playwright (Chromium + deps) para E2E sem instalar browser no host.
 # (sem instalar na máquina)
 #
 # Build (nesta pasta, ou via shim do projeto):
@@ -9,6 +10,7 @@
 #
 # Uso: bash ./bin/cloud-tools.sh vercel … | oci … | terraform … | gcloud … | dbmate …
 #      bash ./bin/cloud-tools.sh aws … | sam … | az … | lstk …
+#      bash ./bin/cloud-tools.sh playwright --version
 
 FROM python:3.12-slim-bookworm
 
@@ -17,6 +19,8 @@ ARG VERCEL_VERSION=latest
 ARG OCI_CLI_VERSION=""
 ARG TERRAFORM_VERSION=1.12.2
 ARG DBMATE_VERSION=2.36.0
+# Manter alinhado com frontend/@playwright/test (browsers revision).
+ARG PLAYWRIGHT_VERSION=1.66.0
 ARG TARGETARCH
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -25,7 +29,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True \
     CLOUDSDK_CORE_DISABLE_PROMPTS=0 \
     SAM_CLI_TELEMETRY=0 \
-    AZURE_EXTENSION_DIR=/opt/az/cliextensions
+    AZURE_EXTENSION_DIR=/opt/az/cliextensions \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
+    PLAYWRIGHT_SKIP_BROWSER_GC=1
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
@@ -118,6 +124,16 @@ RUN apt-get update \
   && docker --version \
   && apt-get purge -y gnupg \
   && apt-get autoremove -y \
+  && rm -rf /var/lib/apt/lists/* /root/.npm /tmp/*
+
+# Playwright: CLI global + Chromium e dependências de SO na imagem.
+# Projetos montados em /work usam o mesmo PLAYWRIGHT_BROWSERS_PATH.
+RUN apt-get update \
+  && npm install -g "playwright@${PLAYWRIGHT_VERSION}" \
+  && playwright install-deps chromium \
+  && mkdir -p "$PLAYWRIGHT_BROWSERS_PATH" \
+  && playwright install chromium \
+  && playwright --version \
   && rm -rf /var/lib/apt/lists/* /root/.npm /tmp/*
 
 COPY entrypoint.sh /usr/local/bin/cloud-utils-entrypoint.sh

@@ -1,6 +1,6 @@
 # tools-container
 
-Imagem Docker com Vercel CLI, OCI CLI, Terraform, dbmate, cliente PostgreSQL, gcloud, **AWS CLI v2**, **AWS SAM CLI**, **Azure CLI (`az`)**, **LocalStack CLI (`lstk`)**, e Docker CLI (para `sam local` / LocalStack). Os projetos não copiam o Dockerfile: cada um guarda um shim que sobe a árvore até esta pasta (ou usa `TOOLS_CONTAINER_DIR`) e repassa o comando.
+Imagem Docker com Vercel CLI, OCI CLI, Terraform, dbmate, cliente PostgreSQL, gcloud, **AWS CLI v2**, **AWS SAM CLI**, **Azure CLI (`az`)**, **LocalStack CLI (`lstk`)**, Docker CLI (para `sam local` / LocalStack) e **Playwright + Chromium** (E2E sem browser no host). Os projetos não copiam o Dockerfile: cada um guarda um shim que sobe a árvore até esta pasta (ou usa `TOOLS_CONTAINER_DIR`) e repassa o comando.
 
 Tag padrão: `cloud-utils:latest` (`CLOUD_UTILS_IMAGE` troca o nome).
 
@@ -11,6 +11,7 @@ docker/Dockerfile       imagem
 docker/entrypoint.sh    reescreve key_file do OCI para o mount /root/.oci
 bin/build.sh            docker build
 bin/cloud-tools.sh      docker run (monta o diretório atual em /work)
+bin/playwright-e2e.sh   E2E Playwright com Chromium da imagem
 share/cloud-tools.sh    shim para copiar no projeto
 share/cloud-tools-build.sh
 ```
@@ -31,6 +32,7 @@ pnpm cloud-tools -- aws --version
 pnpm cloud-tools -- sam --version
 pnpm cloud-tools -- az version
 pnpm cloud-tools -- lstk --version
+pnpm cloud-tools -- playwright --version
 ```
 
 Direto daqui:
@@ -44,9 +46,22 @@ bash ./bin/cloud-tools.sh az account show
 bash ./bin/cloud-tools.sh az devops configure --defaults organization=https://dev.azure.com/ORG project=PROJECT
 bash ./bin/cloud-tools.sh az repos pr show --id 8
 bash ./bin/cloud-tools.sh lstk --version
+bash ./bin/cloud-tools.sh playwright --version
 # Com LocalStack do Compose no host (:4566), AWS CLI aponta o endpoint:
 bash ./bin/cloud-tools.sh aws --endpoint-url=http://host.docker.internal:4566 s3 ls
 ```
+
+### Playwright E2E (Chromium na imagem)
+
+Browsers ficam em `/opt/ms-playwright` (versão pinada no Dockerfile, alinhada ao `@playwright/test` do frontend). Não use `npx playwright install` no host.
+
+```bash
+# API do Compose no host (:8080) + frontend montado
+CLOUD_TOOLS_WORKDIR=/c/Projetos/FaturaEntregue/frontend \
+  bash ./bin/playwright-e2e.sh
+```
+
+O helper define `API_PROXY_TARGET=http://host.docker.internal:8080`, `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` e um volume anônimo em `/work/node_modules` (`CLOUD_TOOLS_ANON_NODE_MODULES=1`) para o `npm ci` Linux não misturar com `node_modules` do Windows.
 
 Login Azure (device code; credencial fica em `~/.azure` no host):
 

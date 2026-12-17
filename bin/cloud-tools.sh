@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Wrapper: roda CLIs do toolbox Docker (vercel, oci, terraform, dbmate, gcloud,
-# aws, sam, az, lstk) sem instalar na máquina.
+# aws, sam, az, lstk, playwright) sem instalar na máquina.
 #
 # Build:
 #   bash ./bin/build.sh
@@ -15,6 +15,7 @@
 #   bash ./bin/cloud-tools.sh aws sts get-caller-identity
 #   bash ./bin/cloud-tools.sh sam --version
 #   bash ./bin/cloud-tools.sh az account show
+#   bash ./bin/cloud-tools.sh playwright --version
 #   pnpm cloud-tools -- vercel whoami
 #
 # Auth:
@@ -33,7 +34,9 @@
 #   CLOUD_TOOLS_AZURE_DIR (default: $HOME/.azure)
 #   CLOUD_TOOLS_GCLOUD_DIR (default: $APPDATA/gcloud no Windows, senão ~/.config/gcloud)
 #   CLOUD_TOOLS_DOCKER_SOCK (default: /var/run/docker.sock — para sam local)
+#   CLOUD_TOOLS_ANON_NODE_MODULES=1  (volume anônimo em /work/node_modules — Linux npm ci)
 #   USE_CLOUD_TOOLS=1   (força este wrapper em scripts que preferem CLI local)
+#   API_PROXY_TARGET / E2E_* / PLAYWRIGHT_* / CI — repassados ao container
 
 set -euo pipefail
 
@@ -52,7 +55,7 @@ else
 fi
 
 if [[ $# -eq 0 ]]; then
-  echo "Uso: $0 <vercel|oci|terraform|gcloud|aws|sam|az|bash|…> [args…]" >&2
+  echo "Uso: $0 <vercel|oci|terraform|gcloud|aws|sam|az|lstk|playwright|bash|…> [args…]" >&2
   echo "Build: bash bin/build.sh   (ou pnpm cloud-tools:build no projeto)" >&2
   exit 1
 fi
@@ -79,12 +82,36 @@ VERCEL_TOKEN="${VERCEL_TOKEN:-${VERCEL_BIT_US_TOKEN:-}}"
 
 docker_args=(
   --rm
+  --init
+  --ipc=host
   --add-host "host.docker.internal:host-gateway"
   -e "VERCEL_TOKEN=${VERCEL_TOKEN}"
   -e "OCI_CLI_PROFILE=${OCI_CLI_PROFILE:-DEFAULT}"
+  -e "PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH:-/opt/ms-playwright}"
   -v "${WORKDIR}:/work"
   -w /work
 )
+
+# Volume anônimo evita misturar node_modules do Windows com binários Linux (E2E).
+if [[ "${CLOUD_TOOLS_ANON_NODE_MODULES:-}" == "1" ]]; then
+  docker_args+=(-v /work/node_modules)
+fi
+
+# E2E / Playwright / proxy da API no host
+for _e2e_name in \
+  API_PROXY_TARGET \
+  E2E_BASE_URL \
+  E2E_PLATFORM_EMAIL \
+  E2E_PLATFORM_PASSWORD \
+  E2E_COMPANY_EMAIL \
+  E2E_COMPANY_PASSWORD \
+  CI \
+  PLAYWRIGHT_BROWSERS_PATH \
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD; do
+  if [[ -n "${!_e2e_name:-}" ]]; then
+    docker_args+=(-e "$_e2e_name")
+  fi
+done
 
 for _db_name in \
   DATABASE_URL \
