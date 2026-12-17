@@ -104,6 +104,7 @@ fi
 # E2E / Playwright / proxy da API no host (não repassa PLAYWRIGHT_BROWSERS_PATH do host)
 for _e2e_name in \
   API_PROXY_TARGET \
+  MAILPIT_URL \
   E2E_BASE_URL \
   E2E_PLATFORM_EMAIL \
   E2E_PLATFORM_PASSWORD \

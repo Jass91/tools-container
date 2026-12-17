@@ -15,6 +15,7 @@ WORKDIR="${CLOUD_TOOLS_WORKDIR:-$PWD}"
 export CLOUD_TOOLS_WORKDIR="$WORKDIR"
 export CLOUD_TOOLS_ANON_NODE_MODULES="${CLOUD_TOOLS_ANON_NODE_MODULES:-1}"
 export API_PROXY_TARGET="${API_PROXY_TARGET:-http://host.docker.internal:8080}"
+export MAILPIT_URL="${MAILPIT_URL:-http://host.docker.internal:8025}"
 export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD="${PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD:-1}"
 
 # $0 placeholder + "$@" → disponíveis como "$@" dentro de bash -lc
