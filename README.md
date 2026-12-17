@@ -61,7 +61,14 @@ CLOUD_TOOLS_WORKDIR=/c/Projetos/FaturaEntregue/frontend \
   bash ./bin/playwright-e2e.sh
 ```
 
-O helper define `API_PROXY_TARGET=http://host.docker.internal:8080`, `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` e um volume anônimo em `/work/node_modules` (`CLOUD_TOOLS_ANON_NODE_MODULES=1`) para o `npm ci` Linux não misturar com `node_modules` do Windows. O caminho dos browsers é sempre `/opt/ms-playwright` na imagem (override: `CLOUD_TOOLS_PLAYWRIGHT_BROWSERS_PATH`); `PLAYWRIGHT_BROWSERS_PATH` do host é ignorado.
+O helper define `API_PROXY_TARGET` / `MAILPIT_URL` (default `:8080` / `:8025` via
+`host.docker.internal`), `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` e um volume anônimo
+em `/work/node_modules` (`CLOUD_TOOLS_ANON_NODE_MODULES=1`) para o `npm ci` Linux
+não misturar com `node_modules` do Windows. Se você passar
+`API_PROXY_TARGET=http://localhost:8080` do host, `localhost`/`127.0.0.1` são
+rewritten para `host.docker.internal`. O caminho dos browsers é sempre
+`/opt/ms-playwright` na imagem (override: `CLOUD_TOOLS_PLAYWRIGHT_BROWSERS_PATH`);
+`PLAYWRIGHT_BROWSERS_PATH` do host é ignorado.
 
 Login Azure (device code; credencial fica em `~/.azure` no host):
 
