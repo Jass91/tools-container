@@ -35,8 +35,9 @@
 #   CLOUD_TOOLS_GCLOUD_DIR (default: $APPDATA/gcloud no Windows, senão ~/.config/gcloud)
 #   CLOUD_TOOLS_DOCKER_SOCK (default: /var/run/docker.sock — para sam local)
 #   CLOUD_TOOLS_ANON_NODE_MODULES=1  (volume anônimo em /work/node_modules — Linux npm ci)
+#   CLOUD_TOOLS_PLAYWRIGHT_BROWSERS_PATH (default: /opt/ms-playwright na imagem)
 #   USE_CLOUD_TOOLS=1   (força este wrapper em scripts que preferem CLI local)
-#   API_PROXY_TARGET / E2E_* / PLAYWRIGHT_* / CI — repassados ao container
+#   API_PROXY_TARGET / E2E_* / CI — repassados ao container
 
 set -euo pipefail
 
@@ -87,7 +88,10 @@ docker_args=(
   --add-host "host.docker.internal:host-gateway"
   -e "VERCEL_TOKEN=${VERCEL_TOKEN}"
   -e "OCI_CLI_PROFILE=${OCI_CLI_PROFILE:-DEFAULT}"
-  -e "PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH:-/opt/ms-playwright}"
+  # Sempre os browsers da imagem — não herdar PLAYWRIGHT_BROWSERS_PATH do host
+  # (sandbox/Cursor costuma apontar para path Windows inválido no Linux).
+  -e "PLAYWRIGHT_BROWSERS_PATH=${CLOUD_TOOLS_PLAYWRIGHT_BROWSERS_PATH:-/opt/ms-playwright}"
+  -e "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=${PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD:-1}"
   -v "${WORKDIR}:/work"
   -w /work
 )
@@ -97,7 +101,7 @@ if [[ "${CLOUD_TOOLS_ANON_NODE_MODULES:-}" == "1" ]]; then
   docker_args+=(-v /work/node_modules)
 fi
 
-# E2E / Playwright / proxy da API no host
+# E2E / Playwright / proxy da API no host (não repassa PLAYWRIGHT_BROWSERS_PATH do host)
 for _e2e_name in \
   API_PROXY_TARGET \
   E2E_BASE_URL \
@@ -105,9 +109,7 @@ for _e2e_name in \
   E2E_PLATFORM_PASSWORD \
   E2E_COMPANY_EMAIL \
   E2E_COMPANY_PASSWORD \
-  CI \
-  PLAYWRIGHT_BROWSERS_PATH \
-  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD; do
+  CI; do
   if [[ -n "${!_e2e_name:-}" ]]; then
     docker_args+=(-e "$_e2e_name")
   fi
